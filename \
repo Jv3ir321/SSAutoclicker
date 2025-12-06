@@ -1,0 +1,73 @@
+
+#include <ctype.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <unistd.h>
+
+/*DEFINES */
+#define AC_VERSION "0.0.1"
+#define CTRL_KEY(k) ((k) & 0x1f)
+
+struct termios orig_termios;
+
+void die(char *s){
+  perror(s);
+  exit(1);
+}
+
+
+void disableRawMode(){
+  tcsetattr(STDIN_FILENO, TCSAFLUSH, &orig_termios);
+}
+
+
+void enableRawMode() {
+  tcgetattr(STDIN_FILENO, &orig_termios);
+  atexit(disableRawMode);  
+  
+  struct termios raw = orig_termios;
+  
+  raw.c_lflag &= ~(ECHO | ICANON | ISIG | IEXTEN);
+  raw.c_cc[VTIME] = 1;
+  raw.c_cc[VMIN] = 0;
+
+    tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw);
+}
+
+char readKey(){
+  int nread;
+  char c;
+
+  while ((nread = read(0, &c, 1)) != -1) {
+    if (nread == -1 && errno != EAGAIN) {
+      die("read");
+    }; 
+  }
+    return c; 
+}
+
+void proccesKey(){
+  char c = readKey();
+  
+  switch (c) {
+  case ('q'):
+    exit(0);
+    break;
+  }
+}
+
+
+int main()
+{
+  enableRawMode();
+  
+  while (1) { 
+     proccesKey();
+  }
+
+  return 0;
+}
